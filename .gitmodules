@@ -56,14 +56,6 @@
 	path = firmware/gcpt_restore
 	url = https://github.com/OpenXiangShan/LibCheckpointAlpha.git
 	branch = main
-[submodule "docs/CUTE-Design-Doc"]
-	path = docs/CUTE-Design-Doc
-	url = https://github.com/OpenCUTE/CUTE-Design-Doc.git
-	branch = master
-[submodule "tools/TMA-toolkit"]
-	path = tools/TMA-toolkit
-	url = https://github.com/OurCompArchGroup/TMA-toolkit.git
-	branch = main
 [submodule "software-MNN"]
 	path = software/MNN
 	url = https://github.com/OurCompArchGroup/MNN.git
@@ -76,3 +68,15 @@
 	path = software/llama.cpp
 	url = https://github.com/OurCompArchGroup/llama.cpp.git
 	branch = feat/ame-matmul-opt
+[submodule "docs/XiangShan-Design-Doc"]
+	path = docs/XiangShan-Design-Doc
+	url = https://github.com/OpenXiangShan/XiangShan-Design-Doc.git
+	branch = kunminghu-v2r2a
+[submodule "docs/XiangShan-User-Guide"]
+	path = docs/XiangShan-User-Guide
+	url = https://github.com/OpenXiangShan/XiangShan-User-Guide.git
+	branch = kunminghu-v2r2a
+[submodule "tools/RedLeaves"]
+	path = tools/RedLeaves
+	url = https://github.com/OurCompArchGroup/RedLeaves.git
+	branch = main
