@@ -6,14 +6,14 @@
 # Format:
 #   <submodule-path>  <commit>  <date>  <branch/tag>  <remote-url>
 
-# Generated: 2026-12-06 09:39 UTC
+# Generated: 2026-12-08 09:26 UTC
 
 # COMPONENT                     COMMIT                                      DATE                       BRANCH/TAG                      URL
 # ---------                     ------                                      ----                       ----------                      ---
 DRAMsim3                        1d2a9bf6da8e050d975ef2669c42faa93943f489    2024-09-05 14:24:16 +0800  (detached)                      git@github.com:OpenXiangShan/DRAMsim3.git
-NEMU                            11050eb65dc553dbd4f14bbe1242ab0ee9e27994    2026-12-04 16:43:43 +0800  v2026.12.r4                     https://github.com/OpenXiangShan/NEMU.git
+NEMU                            81cc98b8880a638bad464aa903431a71c91e62d1    2026-12-08 15:51:18 +0800  (detached)                      https://github.com/OpenXiangShan/NEMU.git
 NutShell                        fc12171d929e7e589fab9f794ab63ce12e6c594e    2024-12-29 21:59:26 +0800  (detached)                      git@github.com:OSCPU/NutShell
-XSAI                            e5c27c2e22c9176e8bb063745c9f5949a7f9e640    2026-12-05 00:31:58 +0800  (detached)                      https://github.com/OpenXiangShan/XSAI
+XSAI                            bb1dfc4265a36f119f6f0df1057a1ea61b210c89    2026-12-08 17:17:26 +0800  (detached)                      https://github.com/OpenXiangShan/XSAI
 docs/XiangShan-Design-Doc       9dae0d5c68faabc20c63930f79728b2f694fa4b4    2026-10-16 13:50:52 +0800  (detached)                      https://github.com/OpenXiangShan/XiangShan-Design-Doc.git
 docs/XiangShan-User-Guide       0809222919cd2f20aa4c3dd3781431cf8cf92dc8    2026-10-18 01:33:28 +0800  (detached)                      https://github.com/OpenXiangShan/XiangShan-User-Guide.git
 firmware/LibCheckpoint          2115c400af664ba06c57114db39a777ee7e5f1d0    2025-11-18 12:36:59 +0800  (detached)                      git@github.com:OpenXiangShan/LibCheckpoint
@@ -22,7 +22,7 @@ firmware/nemu_board             12b0322f0edcc19b64c79ca54f1c1494d0966902    2026
 firmware/opensbi                74434f255873d74e56cc50aa762d1caf24c099f8    2026-01-08 14:18:14 +0530  v1.8.1                          git@github.com:riscv-software-src/opensbi.git
 firmware/riscv-rootfs           78535eee6989dd2959bd8dbc435fa28f9aac603f    2026-10-14 19:13:24 +0800  (detached)                      git@github.com:OurCompArchGroup/riscv-rootfs.git
 llvm-project-ame                54eb82653d7a8ee110a604dac37571eadb53f4ef    2026-05-13 17:03:49 +0800  (detached)                      git@github.com:OurCompArchGroup/llvm-project-ame.git
-nexus-am                        193cf1278259c8e419dff8fe848c80e1ae58d582    2026-11-23 16:42:42 +0800  (detached)                      git@github.com:OurCompArchGroup/nexus-am-ame.git
+nexus-am                        28d1985a024d8483cc01c041437faa4ac4bbbfbc    2026-12-08 17:25:26 +0800  (detached)                      https://github.com/OurCompArchGroup/nexus-am-ame.git
 qemu                            710c609ab1bb7907c5c9dfdd0df0b508a27cd3e0    2026-04-09 19:25:04 +0800  (detached)                      git@github.com:OpenXiangShan/qemu
 riscv-matrix-spec               511ddf6996d9ea0376ebd3539dcde7ec2af59b27    2026-05-12 15:54:02 +0800  latest-511ddf6996d9ea0376ebd3539dcde7ec2af59b27  git@github.com:OurCompArchGroup/riscv-matrix-extension-spec.git
 software/MNN                    f7bee4d8e2e217410afd34a785ee3bde68987d02    2026-10-13 19:23:44 +0800  (detached)                      git@github.com:OurCompArchGroup/MNN.git
