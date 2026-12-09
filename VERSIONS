@@ -6,14 +6,14 @@
 # Format:
 #   <submodule-path>  <commit>  <date>  <branch/tag>  <remote-url>
 
-# Generated: 2026-12-08 10:25 UTC
+# Generated: 2026-12-09 02:12 UTC
 
 # COMPONENT                     COMMIT                                      DATE                       BRANCH/TAG                      URL
 # ---------                     ------                                      ----                       ----------                      ---
 DRAMsim3                        1d2a9bf6da8e050d975ef2669c42faa93943f489    2024-09-05 14:24:16 +0800  (detached)                      git@github.com:OpenXiangShan/DRAMsim3.git
 NEMU                            81cc98b8880a638bad464aa903431a71c91e62d1    2026-12-08 15:51:18 +0800  (detached)                      https://github.com/OpenXiangShan/NEMU.git
 NutShell                        fc12171d929e7e589fab9f794ab63ce12e6c594e    2024-12-29 21:59:26 +0800  (detached)                      git@github.com:OSCPU/NutShell
-XSAI                            bb1dfc4265a36f119f6f0df1057a1ea61b210c89    2026-12-08 17:17:26 +0800  (detached)                      https://github.com/OpenXiangShan/XSAI
+XSAI                            f00028c3f384b805ed08f1edd0ce70ec2ca4ad4e    2026-12-09 10:12:53 +0800  (detached)                      https://github.com/OpenXiangShan/XSAI
 docs/XiangShan-Design-Doc       9dae0d5c68faabc20c63930f79728b2f694fa4b4    2026-10-16 13:50:52 +0800  (detached)                      https://github.com/OpenXiangShan/XiangShan-Design-Doc.git
 docs/XiangShan-User-Guide       0809222919cd2f20aa4c3dd3781431cf8cf92dc8    2026-10-18 01:33:28 +0800  (detached)                      https://github.com/OpenXiangShan/XiangShan-User-Guide.git
 firmware/LibCheckpoint          2115c400af664ba06c57114db39a777ee7e5f1d0    2025-11-18 12:36:59 +0800  (detached)                      git@github.com:OpenXiangShan/LibCheckpoint
