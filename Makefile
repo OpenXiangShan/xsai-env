@@ -119,7 +119,7 @@ help:
 	@echo "  make deps        - Install system dependencies (requires sudo)"
 	@echo "  make init        - Initialize submodules and environment"
 	@echo "  make init-force  - Initialize required submodules; optional sources are skipped"
-	@echo "                     INIT_OPTIONAL_SUBMODULES=1 also tries AME LLVM/spec sources"
+	@echo "                     INIT_OPTIONAL_SUBMODULES=1 also tries AME LLVM/spec and xsai-perf-sim"
 	@echo "  make llvm        - Build AME LLVM from source (optional; prebuilt packages in README)"
 	@echo "  make gsim        - Install the latest gsim binary to local/bin"
 	@echo "  make test-smoke  - Run fast non-build smoke checks"

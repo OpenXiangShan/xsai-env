@@ -13,7 +13,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 REAL_MAKE = shutil.which("make")
-OPTIONAL = ("llvm-project-ame", "riscv-matrix-spec")
+OPTIONAL = ("llvm-project-ame", "riscv-matrix-spec", "tools/xsai-perf-sim")
 
 
 class Setup(unittest.TestCase):
@@ -42,7 +42,7 @@ class Setup(unittest.TestCase):
                 f.write(json.dumps({"tool": "git", "args": args,
                                     "prompt": os.environ.get("GIT_TERMINAL_PROMPT"),
                                     "askpass": os.environ.get("GIT_ASKPASS")}) + "\\n")
-            optional = args[-1] in ("llvm-project-ame", "riscv-matrix-spec")
+            optional = args[-1] in json.loads(os.environ["OPTIONAL_SOURCES"])
             if ((optional and os.environ.get("FAIL_OPTIONAL") == "1") or
                     os.environ.get("FAIL_REQUIRED", "") in args):
                 for _ in range(10):
@@ -59,7 +59,8 @@ class Setup(unittest.TestCase):
                 sys.exit(2)
         """)
         self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}",
-                        CALLS=str(self.calls), GIT_FORCE_INIT="0",
+                        CALLS=str(self.calls), OPTIONAL_SOURCES=json.dumps(OPTIONAL),
+                        GIT_FORCE_INIT="0",
                         INIT_OPTIONAL_SUBMODULES="0")
         for variable in ("MAKEFLAGS", "MFLAGS", "FAIL_OPTIONAL", "FAIL_REQUIRED",
                          "FAIL_NESTED"):
@@ -120,7 +121,7 @@ class Setup(unittest.TestCase):
         result = self.run_setup(INIT_OPTIONAL_SUBMODULES="1", FAIL_OPTIONAL="1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("fatal:", result.stdout + result.stderr)
-        self.assertEqual(result.stdout.count("Skipped optional source:"), 2)
+        self.assertEqual(result.stdout.count("Skipped optional source:"), len(OPTIONAL))
         for optional in OPTIONAL:
             log = self.root / "log/setup" / f"{optional}.log"
             self.assertIn(str(log), result.stdout)
@@ -135,7 +136,7 @@ class Setup(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         commands = self.commands("git")
-        self.assertEqual(len(commands), 4)
+        self.assertEqual(len(commands), 2 + len(OPTIONAL))
         self.assertTrue(all("--force" in call["args"] for call in commands))
 
     def test_required_source_failure_is_not_hidden(self):
