@@ -1,0 +1,27 @@
+RISC-V: pre-mark writable /dev/mem mappings dirty for XSAI AME
+
+The first store to a newly mapped output page may be an AME store.
+It cannot rely on a scalar store fault to set the PTE dirty bit.
+Adjust the protection before the generic /dev/mem cache policy runs.
+Do not grant write access or change the protection of ordinary RAM VMAs.
+
+--- a/arch/riscv/mm/init.c
++++ b/arch/riscv/mm/init.c
+@@ -62,7 +62,17 @@
+ phys_addr_t phys_ram_base __ro_after_init;
+ EXPORT_SYMBOL(phys_ram_base);
+
++#if defined(CONFIG_DEVMEM) && defined(CONFIG_MMU)
++int phys_mem_access_prot_allowed(struct file *file, unsigned long pfn,
++				 unsigned long size, pgprot_t *prot)
++{
++	if (pgprot_val(*prot) & _PAGE_WRITE)
++		*prot = __pgprot(pgprot_val(*prot) | _PAGE_DIRTY);
++	return 1;
++}
++#endif
++
+ #ifdef CONFIG_SPARSEMEM_VMEMMAP
+ #define VMEMMAP_ADDR_ALIGN	(1ULL << SECTION_SIZE_BITS)
+
+ unsigned long vmemmap_start_pfn __ro_after_init;

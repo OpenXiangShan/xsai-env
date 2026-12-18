@@ -13,7 +13,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 REAL_MAKE = shutil.which("make")
-OPTIONAL = ("llvm-project-ame", "riscv-matrix-spec", "tools/xsai-perf-sim")
+OPTIONAL = ("llvm-project-ame", "riscv-matrix-spec", "software/xsai-blas", "tools/xsai-perf-sim")
 
 
 class Setup(unittest.TestCase):
@@ -101,6 +101,44 @@ class Setup(unittest.TestCase):
         self.assertIn("Skipping optional sources", result.stdout)
         self.assertIn("Getting AME LLVM", result.stdout)
         self.assertFalse((self.root / "log/setup").exists())
+
+    def test_xsai_software_init_requires_pinned_sources_without_force(self):
+        result = subprocess.run(
+            [REAL_MAKE, "xsai-software-init"], cwd=self.root,
+            env=dict(self.env, FAIL_REQUIRED="software/xsai-blas"),
+            text=True, capture_output=True, timeout=15,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual([call["args"] for call in self.commands("git")], [[
+            "submodule", "update", "--init", "--checkout", "software/llama.cpp",
+            "firmware/riscv-rootfs", "nexus-am", "software/xsai-blas", "tools/xsai-perf-sim",
+        ]])
+
+    def test_run_user_requires_successful_xsai_pp256(self):
+        self.write_tool("qemu", """
+            import os, sys
+            assert "XSAI_ALLOC_MODE=anon" in sys.argv
+            assert sys.argv[-9:] == ["-p", "256", "-n", "0", "-t", "1", "-r", "1", "--no-warmup"]
+            print(os.environ["BENCH_ROW"])
+            sys.exit(int(os.environ["BENCH_STATUS"]))
+        """)
+        self.write_tool("llama-bench", "")
+        model = self.root / "model.gguf"
+        model.touch()
+        row = "| llama | 24M | 24M | XSAI | 99 | 1 | XSAI | pp256 |"
+        for output, status, passed in ((row, 0, True), (row, 2, False),
+                                       (row.replace("XSAI", "CPU", 1), 0, False),
+                                       (row.replace("pp256", "pp128"), 0, False),
+                                       ("", 0, False)):
+            with self.subTest(output=output, status=status):
+                result = subprocess.run(
+                    [REAL_MAKE, "run-user", f"TARGET_BUILD_DIR={self.root}",
+                     f"LLAMA_MODEL_PATH={model}", f"QEMU_USER_BIN={self.bin / 'qemu'}",
+                     f"RISCV_SYSROOT={self.root}"], cwd=self.root,
+                    env=dict(self.env, BENCH_ROW=output, BENCH_STATUS=str(status)),
+                    text=True, capture_output=True, timeout=15,
+                )
+                self.assertEqual(result.returncode == 0, passed, result.stdout + result.stderr)
 
     def test_source_opt_in_overrides_update_none(self):
         result = self.run_setup(INIT_OPTIONAL_SUBMODULES="1")

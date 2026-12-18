@@ -68,6 +68,11 @@
 	path = software/llama.cpp
 	url = https://github.com/OurCompArchGroup/llama.cpp.git
 	branch = feat/ame-matmul-opt
+[submodule "software/xsai-blas"]
+	path = software/xsai-blas
+	url = https://github.com/OurCompArchGroup/xsai-blas.git
+	branch = main
+	update = none
 [submodule "docs/XiangShan-Design-Doc"]
 	path = docs/XiangShan-Design-Doc
 	url = https://github.com/OpenXiangShan/XiangShan-Design-Doc.git

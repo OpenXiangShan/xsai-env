@@ -65,17 +65,12 @@ Treat rootfs smoke-test changes as integration changes across build, packaging, 
 
 ### AI software stack hotspot
 
-The main AI-software development point is:
+- `software/llama.cpp/ggml/src/ggml-xsai/` owns the accelerator backend.
+- `software/xsai-blas/` owns the AME, RVV and reference kernels.
+- `firmware/riscv-rootfs/apps/llama.cpp/` packages the Linux executables.
+- `nexus-am/apps/llama-bench-am/` replays graphs on `tools/xsai-perf-sim/`.
 
-- `firmware/riscv-rootfs/apps/llama.cpp/`
-
-The most important software modification surfaces there are:
-
-- `ggml` AME operators
-- `llama-simple-xsai`
-- `llama-bench`
-
-This path is where software inference adaptation for XSAI most often lands.
+See [AI software integration](ai-software-integration.md#ggml-xsai) for build and test commands.
 
 ## Default Software Validation Ladder
 
@@ -263,7 +258,7 @@ Likely impact:
 - `firmware/nemu_board/`
 - `firmware/linux-6.18/` config assumptions
 - `firmware/riscv-rootfs/apps/hello_xsai/mem.c`
-- `firmware/riscv-rootfs/apps/llama.cpp/` reserved-memory allocator settings
+- `software/xsai-blas/src/memory/` and the `ggml-xsai` pool selection
 - `Makefile` QEMU run parameters
 
 Recommendation:

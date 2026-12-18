@@ -46,8 +46,9 @@ software builds or simulator runs. Required runtime/build dependencies still
 need to be initialized.
 
 The private [XSAI performance simulator](tools/README.md#xsai-performance-simulator)
-is also skipped by default. Follow the linked instructions to fetch only the
-simulator, or opt into all optional sources with:
+and `software/xsai-blas` are also skipped by default. With repository access,
+run `make xsai-software-init` for the [ggml-xsai Linux and bare-metal flows](docs/ai-software-integration.md#ggml-xsai).
+To try all optional sources instead, use:
 
 ```bash
 make init-force INIT_OPTIONAL_SUBMODULES=1
@@ -185,7 +186,7 @@ Notes:
 - `make test-fpga` runs offline regression tests without connecting to a board.
   See `docs/fpga-workflow.md` for the maintained FPGA flow and acceptance gates.
 - Optional FPGA knobs: `FPGA_HOST`, `FPGA_REMOTE_PAYLOAD`, `FPGA_DRIVER`, `FPGA_XDMA_PROCESS`, `FPGA_LTX`, `FPGA_TIMEOUT`, `FPGA_UART_CMD`, `FPGA_PASS_PATTERN`, `FPGA_FAIL_PATTERN`, `FPGA_PCIE_REMOVE_CMD`, `FPGA_PCIE_RESCAN_CMD`.
-- `make run-user` exists, but it is currently a local `llama.cpp` convenience target with a hard-coded model path and should not be treated as a general validation entrypoint.
+- `make run-user LLAMA_MODEL_PATH=/path/to/model.gguf` runs a local Linux PP256 smoke after `make llama-bench-linux`. It requires XSAI QEMU-user and a RISC-V sysroot. QEMU-user throughput is not hardware performance.
 
 ### Analysis and maintenance
 

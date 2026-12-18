@@ -69,8 +69,11 @@ For the main rootfs smoke and software hotspots, the most common edit points are
 - `firmware/riscv-rootfs/apps/llama.cpp/Makefile`
 - `firmware/riscv-rootfs/apps/llama.cpp/llama-xsai.sh`
 - `firmware/riscv-rootfs/apps/llama.cpp/BENCHMARKS.md`
-- `firmware/riscv-rootfs/apps/llama.cpp/repo/ggml/`
-- `firmware/riscv-rootfs/apps/llama.cpp/repo/examples/`
+- `software/llama.cpp/ggml/src/ggml-xsai/`
+- `software/llama.cpp/examples/`
+- `software/xsai-blas/`
+- `nexus-am/apps/llama-bench-am/`
+- `firmware/riscv-rootfs/rootfsimg/xsai-workloads.sh`
 - `firmware/riscv-rootfs/rootfsimg/initramfs-disk-xsai.txt`
 - `firmware/riscv-rootfs/rootfsimg/init-disk-xsai.sh`
 
