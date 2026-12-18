@@ -42,9 +42,10 @@ init_optional_sources() {
   if [[ "$INIT_OPTIONAL_SUBMODULES" == "1" ]]; then
     init_optional_source llvm-project-ame --depth 1
     init_optional_source riscv-matrix-spec
+    init_optional_source software/xsai-blas
     init_optional_source tools/xsai-perf-sim
   else
-    echo "[setup] Skipping optional sources: llvm-project-ame, riscv-matrix-spec and tools/xsai-perf-sim."
+    echo "[setup] Skipping optional sources: llvm-project-ame, riscv-matrix-spec, software/xsai-blas and tools/xsai-perf-sim."
     echo "[setup] They are not required for normal software/simulator setup."
     echo "[setup] Source developers with access can use: make init-force INIT_OPTIONAL_SUBMODULES=1"
   fi

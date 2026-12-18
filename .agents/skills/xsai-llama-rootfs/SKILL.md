@@ -15,11 +15,11 @@ Use this skill when the task is primarily about:
 
 ## Current repo role
 
-`firmware/riscv-rootfs/apps/llama.cpp/` is the main AI software adaptation path in this repo.
+`firmware/riscv-rootfs/apps/llama.cpp/` builds and packages the pinned framework from `software/llama.cpp/`.
 
 The most important code and workflow surfaces are:
 
-- `ggml` AME-related changes in the imported `llama.cpp` source tree
+- The independent `ggml-xsai` backend and its `xsai-blas` provider
 - `llama-simple-xsai` as the simple inference path
 - `llama-bench` as the main benchmarking path
 - the rootfs packaging path that installs the binaries into `firmware/riscv-rootfs/rootfsimg/build/`
@@ -30,8 +30,10 @@ The most important code and workflow surfaces are:
 - `firmware/riscv-rootfs/apps/llama.cpp/llama-xsai.sh`
 - `firmware/riscv-rootfs/apps/llama.cpp/BENCHMARKS.md`
 - `firmware/riscv-rootfs/apps/llama.cpp/gguf-metadata-only.sh`
-- `firmware/riscv-rootfs/apps/llama.cpp/repo/ggml/`
-- `firmware/riscv-rootfs/apps/llama.cpp/repo/examples/`
+- `software/llama.cpp/ggml/src/ggml-xsai/`
+- `software/llama.cpp/examples/`
+- `software/xsai-blas/`
+- `firmware/riscv-rootfs/rootfsimg/xsai-workloads.sh`
 - `firmware/riscv-rootfs/rootfsimg/initramfs-disk-xsai.txt`
 - `firmware/riscv-rootfs/rootfsimg/init-disk-xsai.sh`
 
@@ -54,14 +56,14 @@ make run-qemu
 ## Repo-specific facts
 
 - The app Makefile builds host and RISC-V targets separately.
-- The target path explicitly enables AME-related options such as `-DGGML_RV_AME=ON`.
+- CPU-only builds default to `GGML_XSAI=OFF`. `make llama-bench-linux` builds and installs the Linux BLAS provider and enables `GGML_XSAI=ON`.
 - The installed rootfs binaries include `llama-simple-xsai`, `llama-bench`, `llama-batched-bench`, and the wrapper `llama-xsai`.
 - The initramfs manifest already includes `llama-simple-xsai` and `llama-bench`.
-- The current init script also contains explicit `llama-bench` benchmark invocations.
+- The default workload runs real PP256 with no layer estimation. See `docs/ai-software-integration.md` for explicit device and memory requirements.
 
 ## Typical task routing
 
-- If the change is in matrix kernels or `ggml` AME code, stay in `firmware/riscv-rootfs/apps/llama.cpp/` first.
+- Route matrix kernels to `software/xsai-blas/` and GGML dispatch to `software/llama.cpp/ggml/src/ggml-xsai/`.
 - If the change is about boot-time selection, packaging, or default model wiring, inspect the rootfs manifest and init script together.
 - If the change needs ISA, toolchain, or RTL support, treat `llama.cpp` as a downstream consumer and coordinate with the owning subsystem.
 

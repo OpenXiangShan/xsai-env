@@ -1,29 +1,78 @@
 # AI software integration
 
-Integration work is tracked by xsai-env issue #40. Framework code belongs to
-the pinned `software/{MNN,ncnn,llama.cpp}` submodules; appliance wrappers belong
-to `firmware/riscv-rootfs/apps/`. The rootfs repository has issues disabled, so
-this integration issue also tracks its wrapper branch and published revision.
-The rootfs gitlink and `VERSIONS` select that revision, not a local experiment.
-Published rootfs branch: `feat/40-ai-framework-rootfs`, commit
-`c37bd8f2c530b1dc9f1ed283c42b99523e65cd10` (independent remote fetch verified).
-Rootfs review: `OurCompArchGroup/riscv-rootfs#2`. The parent integration remains
-a separately reviewed change. That rootfs PR was merged on 2026-10-14 as
-`78535eee6989dd2959bd8dbc435fa28f9aac603f`; the parent gitlink selects the merged
-revision, whose tree matches the validated wrapper commit.
+Framework code belongs to the pinned `software/` submodules. Linux wrappers
+belong to `firmware/riscv-rootfs/apps/`; bare-metal apps live in `nexus-am/apps/`.
+Use the gitlinks and `VERSIONS` for the selected revisions, not branch tips.
 
-The current parent release closure is:
+For matched operator, layer and graph performance iterations, use the
+[XSAI performance guide](../.agents/skills/xsai-performance/SKILL.md). It
+defines the shared PP256 `DefaultMatrixConfig` setup, log validation and
+baseline/candidate comparison, and records the current standalone QKV config
+mismatch.
 
-* xsai-env #41: framework/rootfs wrapper integration (merged);
-* xsai-env #43: reproducible openRuyi/PyTorch userspace recipe (merged);
-* xsai-env #45: opt-in external-initramfs firmware flow (merged as
-  `480167c4aca9a863c7cc28a6dbf4c50e283b503b`);
-* xsai-env #44: fixed Triton/xscpu AOT bundle contract (merged as
-  `4b49b4f`, after rebasing onto #45);
-* xsai-env #42: maintained FPGA programming/runtime flow (merged).
+## ggml-xsai
 
-The old external-initramfs PR #22, FPGA mega-PR #32, and
-`nemu_board#8` were closed as superseded. They are not release dependencies.
+`software/llama.cpp/ggml/src/ggml-xsai/` registers the XSAI device and
+dispatches supported operations to `software/xsai-blas`. GGML schedules
+unsupported operations on CPU. The CPU backend has no AME adapter. Selecting
+XSAI alone does not prove that a particular operation used matrix instructions.
+
+From the workspace root, with access to the optional repositories:
+
+```sh
+source env.sh
+make xsai-software-init
+make test-ggml-xsai
+make llama-bench-linux NPROC=8
+make run-user LLAMA_MODEL_PATH=/path/to/real-q8_0.gguf
+```
+
+The native test uses a separate reference installation. Linux cross-builds
+need `LLVM_HOME` pointing to AME LLVM and `RISCV` to the matching GNU
+toolchain with `sysroot/`. The Linux installation is
+`build/xsai-blas/linux/install`; binaries are under
+`firmware/riscv-rootfs/apps/llama.cpp/build-riscv/bin/`. `run-user` needs
+`qemu/build/qemu-riscv64` and `RISCV_SYSROOT`. It runs `llama-bench` with
+`-dev XSAI -p 256 -n 0 -t 1 -r 1 --no-warmup` and an anonymous test pool.
+Check the backend column and `pp256`. Do not use QEMU-user wall time as
+accelerator throughput. `-b XSAI` selects a backend in `test-backend-ops`,
+not in `llama-bench`, where `-b` is batch size.
+
+The Linux image defaults to CPU-only `GGML_XSAI=OFF`. To package an accelerator
+build with a local, already quantized model, use
+`make firmware GGML_XSAI=ON XSAI_INIT_MODE=shell LLAMA_MODEL_PATH=/path/to/real-q8_0.gguf`.
+`XSAI_BLAS_PREFIX` can select an existing target installation. The image
+does not force a pool mode. On RISC-V Linux the pinned backend requires
+explicit pool selection: `XSAI_ALLOC_MODE=anon` is for QEMU-user only;
+`XSAI_ALLOC_MODE=clab` requires
+exclusive access to the matching reserved region and `/dev/mem`. The default
+board layout does not satisfy this contract. On a compatible guest, boot
+with `XSAI_INIT_MODE=shell` and set the mode before running the binary.
+Without an available device the XSAI check must fail, not count CPU fallback
+as an accelerator pass. See [the separate first-store regression](../tests/README.md#linux-ame-first-store).
+
+For bare-metal replay, use the tracked metadata file as a shape template:
+
+```sh
+meta=firmware/riscv-rootfs/apps/llama.cpp/models/qwen3_0.6b_q8.gguf.om
+make -j8 llama-bench-am MODEL="$meta" WEIGHTS=channel
+make -j8 llama-bench-am MODEL="$meta" WEIGHTS=tensor
+make -j8 -C nexus-am/apps/llama-bench-am check PP=256 TG=0 KV=xsai \
+    RTL_CONFIG=DefaultMatrixConfig ROWS=128 WEIGHTS=channel SCOPE=model FIXTURE=zero
+```
+
+`nexus-am/apps/llama-bench-am` links a freestanding build of the same BLAS
+sources. It uses `tools/xsai-perf-sim` without a separate ISA patch.
+The default simulator preset is `DefaultMatrixConfig` (128 physical rows,
+8×8 PE). `ROWS` selects the BLAS software tile, not the physical geometry.
+Check `MATRIX` for `rows=128 core=DefaultMatrixConfig` and `pe=8`.
+The top-level check uses nonzero synthetic data, `PP=256 TG=0 ROWS=128`,
+`KV=xsai SCOPE=layer FIXTURE=dense`, one iteration and no warmup.
+`group` means Q8_0 blocks of 32; `channel` and `tensor` use distinct scales.
+Check `SCHEDULE`, `ROUTE`, the numerical comparison and final PASS. The
+layer window excludes setup; it is not a full-model result. The app's
+`SCOPE=model FIXTURE=zero` replays all layers with synthetic zero weights,
+not inference on a real model. Neither mode measures board TPS.
 
 ## Setup and host gate
 
@@ -42,12 +91,12 @@ worktrees. Use the normal `make init-force` workflow before heavy full-stack
 builds on a fresh checkout; Nix is not needed for these software entrypoints.
 
 The host gate checks selected revisions, missing-source diagnostics, explicit
-source overrides, MNN allocator wiring without source writes, model checksum
+source overrides, CPU-only and accelerator configuration, model checksum
 checks, additive manifests, workload exit propagation and differential-output
 validation. Local dirty sources are reported, not certified by this host gate.
 
-NCNN links the MNN AME kernel and allocator; llama.cpp replaces its allocator
-in the CMake build graph using the MNN source. Neither wrapper fetches a hidden
+NCNN links the MNN AME kernel and allocator; llama.cpp does not use MNN.
+Neither wrapper fetches a hidden
 app-local clone or copies code into managed framework source.
 
 ## Build gates and profiles

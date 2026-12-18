@@ -4,7 +4,6 @@
 # Included by:
 #   root Makefile                              (QEMU -m flag)
 #   firmware/Makefile                          (DTB generation)
-#   firmware/riscv-rootfs/apps/llama.cpp/Makefile  (cmake -DRESERVED_* flags)
 #
 # Physical address map (NEMU/QEMU board, RAM base 0x80000000):
 #
