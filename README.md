@@ -45,13 +45,15 @@ source can also be skipped; neither source checkout is required for normal
 software builds or simulator runs. Required runtime/build dependencies still
 need to be initialized.
 
-Source developers who have access can opt in:
+The private [XSAI performance simulator](tools/README.md#xsai-performance-simulator)
+is also skipped by default. Follow the linked instructions to fetch only the
+simulator, or opt into all optional sources with:
 
 ```bash
 make init-force INIT_OPTIONAL_SUBMODULES=1
 ```
 
-If either optional repository is unavailable, initialization continues with a
+If any optional repository is unavailable, initialization continues with a
 short notice. Full diagnostics are saved in `log/setup/<submodule>.log`.
 Failures of required components are still reported as errors.
 
