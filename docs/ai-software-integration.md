@@ -4,6 +4,12 @@ Framework code belongs to the pinned `software/` submodules. Linux wrappers
 belong to `firmware/riscv-rootfs/apps/`; bare-metal apps live in `nexus-am/apps/`.
 Use the gitlinks and `VERSIONS` for the selected revisions, not branch tips.
 
+For matched operator, layer and graph performance iterations, use the
+[XSAI performance guide](../.agents/skills/xsai-performance/SKILL.md). It
+defines the shared PP256 `DefaultMatrixConfig` setup, log validation and
+baseline/candidate comparison, and records the current standalone QKV config
+mismatch.
+
 ## ggml-xsai
 
 `software/llama.cpp/ggml/src/ggml-xsai/` registers the XSAI device and
