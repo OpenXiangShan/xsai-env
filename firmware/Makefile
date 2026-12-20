@@ -128,8 +128,9 @@ OPENSBI_MAKE_JOBS ?= $(FIRMWARE_MAKE_JOBS)
 GCPT_MAKE_JOBS ?= $(FIRMWARE_MAKE_JOBS)
 FORCE_LINUX_CONFIG ?= 0
 XSAI_INIT_MODE ?= manual
+GGML_XSAI ?= OFF
 ifeq ($(XSAI_INIT_MODE),ci)
-XSAI_WORKLOAD ?= llama-fake-bench-suite
+XSAI_WORKLOAD ?= llama-bench
 XSAI_AUTO_EXIT ?= 1
 XSAI_DROP_SHELL ?= 0
 else
@@ -138,7 +139,7 @@ XSAI_WORKLOAD ?= none
 XSAI_AUTO_EXIT ?= 0
 XSAI_DROP_SHELL ?= 1
 else
-XSAI_WORKLOAD ?= llama-fake-bench-suite
+XSAI_WORKLOAD ?= llama-bench
 XSAI_AUTO_EXIT ?= 0
 XSAI_DROP_SHELL ?= 1
 endif
@@ -146,11 +147,9 @@ endif
 XSAI_RUN_AFTER_WORKLOAD ?= 1
 XSAI_DUMP_THP ?= 1
 XSAI_TRACE_WORKLOAD ?= 1
-XSAI_GGML_AME_LOG ?= 0
-XSAI_GGML_AME_PACKED_Q8 ?= 1
 export XSAI_INIT_MODE XSAI_WORKLOAD XSAI_AUTO_EXIT XSAI_DROP_SHELL
 export XSAI_RUN_AFTER_WORKLOAD XSAI_DUMP_THP XSAI_TRACE_WORKLOAD
-export XSAI_GGML_AME_LOG XSAI_GGML_AME_PACKED_Q8
+export GGML_XSAI
 
 .PHONY: all check-env download-linux setup-submodules init init-force build-rootfs build-linux build-external check-external-dtsgen build-external-initramfs build-combined-payload build-dtb build-dtb-std build-dtb-xsai build-opensbi build-opensbi-qemu build-opensbi-nemu _build-opensbi build-gcpt build-gcpt-qemu build-gcpt-nemu _build-gcpt build-gcpt-restore build-gcpt-clean clean distclean help
 
@@ -247,14 +246,7 @@ download-linux: $(LINUX_TARBALL)
 		echo "✓ Linux kernel already extracted"; \
 	fi
 	@ln -sfn linux-$(LINUX_VERSION) $(RISCV_LINUX_HOME)
-	@echo "Applying Matrix kernel patch (if needed)..."
-	@if [ -f "$(RISCV_LINUX_HOME)/arch/riscv/kernel/matrix.c" ] && \
-	    grep -q "^#define SR_MS" "$(RISCV_LINUX_HOME)/arch/riscv/include/asm/csr.h"; then \
-		echo "✓ Matrix patch already present"; \
-	else \
-		bash $(WORK_DIR)/patches/apply-matrix-patch.sh "$(RISCV_LINUX_HOME)" && \
-		echo "✓ Matrix patch applied"; \
-	fi
+	@bash "$(WORK_DIR)/patches/apply-matrix-patch.sh" "$(RISCV_LINUX_HOME)"
 
 init: download-linux
 	git -C "$(XS_PROJECT_ROOT)" submodule update --init $(GIT_FORCE_FLAG) firmware/LibCheckpoint firmware/gcpt_restore firmware/nemu_board firmware/riscv-rootfs
@@ -278,7 +270,7 @@ build-rootfs: setup-submodules
 	@mkdir -p $(FIRMWARE_LOG_DIR)
 	@if [ "$(SHOW_ROOTFS_BUILD_LOG)" = "1" ]; then \
 		echo "$$(date '+[fw %F %T %z] START build-rootfs jobs=$(ROOTFS_MAKE_JOBS)')"; \
-		cd $(RISCV_ROOTFS_HOME) && $(MAKE) rootfsimg -j$(ROOTFS_MAKE_JOBS); \
+		(cd $(RISCV_ROOTFS_HOME) && $(MAKE) rootfsimg -j$(ROOTFS_MAKE_JOBS)) || exit $$?; \
 		echo "$$(date '+[fw %F %T %z] END build-rootfs')"; \
 	else \
 		( echo "$$(date '+[fw %F %T %z] START build-rootfs jobs=$(ROOTFS_MAKE_JOBS)')" && \
@@ -295,6 +287,7 @@ build-rootfs: setup-submodules
 	@echo "✓ Root filesystem built"
 
 build-linux:
+	@bash "$(WORK_DIR)/patches/apply-matrix-patch.sh" "$(RISCV_LINUX_HOME)"
 	@echo "Configuring Linux kernel..."
 	@mkdir -p $(dir $(LINUX_CONFIG_STAMP))
 	@cd $(RISCV_LINUX_HOME) && \

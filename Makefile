@@ -96,11 +96,11 @@ QEMU_SYSTEM_BIN := $(QEMU_BUILD_DIR)/qemu-system-riscv64
 QEMU_USER_BIN := $(QEMU_BUILD_DIR)/qemu-riscv64
 PROFILING_PLUGIN := $(QEMU_BUILD_DIR)/contrib/plugins/libprofiling.so
 # llama.cpp model selection (passed through to firmware/riscv-rootfs/apps/llama.cpp)
-LLAMA_MODEL_PRESET  ?= stories15M
-LLAMA_MODEL_KIND    ?=
+LLAMA_MODEL_PRESET  ?= $(if $(LLAMA_MODEL_PATH),custom,stories15M)
+LLAMA_MODEL_KIND    ?= $(if $(LLAMA_MODEL_PATH),gguf)
 LLAMA_MODEL_NAME    ?=
 LLAMA_MODEL_PATH    ?=
-LLAMA_MODEL_QUANTIZE ?=
+LLAMA_MODEL_QUANTIZE ?= $(if $(LLAMA_MODEL_PATH),0)
 
 CCDB          ?= $(XS_PROJECT_ROOT)/local/compile_commands.json
 CCDB_MAKE     ?= firmware
@@ -119,11 +119,16 @@ help:
 	@echo "  make deps        - Install system dependencies (requires sudo)"
 	@echo "  make init        - Initialize submodules and environment"
 	@echo "  make init-force  - Initialize required submodules; optional sources are skipped"
-	@echo "                     INIT_OPTIONAL_SUBMODULES=1 also tries AME LLVM/spec and xsai-perf-sim"
+	@echo "                     INIT_OPTIONAL_SUBMODULES=1 also tries AME LLVM/spec, xsai-blas and xsai-perf-sim"
 	@echo "  make llvm        - Build AME LLVM from source (optional; prebuilt packages in README)"
 	@echo "  make gsim        - Install the latest gsim binary to local/bin"
 	@echo "  make test-smoke  - Run fast non-build smoke checks"
 	@echo "  make software-init - Initialize pinned AI framework sources and rootfs"
+	@echo "  make xsai-software-init - Initialize llama.cpp, rootfs, AM, xsai-blas and xsai-perf-sim (access required)"
+	@echo "  make test-ggml-xsai - Build and test the native XSAI reference backend"
+	@echo "  make llama-bench-linux - Cross-build Linux llama tools with ggml-xsai"
+	@echo "  make run-user LLAMA_MODEL_PATH=/path/to/model.gguf - Run the Linux PP256 smoke under QEMU-user"
+	@echo "  make llama-bench-am - Check a dense Qwen3 PP256 layer on DefaultMatrixConfig"
 	@echo "  make test-ai-software - Run host-only AI software integration gates"
 	@echo "  make test-fpga   - Run offline FPGA orchestration regression tests"
 	@echo "  make nemu        - Build NEMU simulator"
@@ -194,6 +199,45 @@ test-smoke:
 software-init:
 	git submodule update --init software/MNN software/ncnn software/llama.cpp firmware/riscv-rootfs
 
+.PHONY: xsai-software-init xsai-blas-host xsai-blas-linux test-ggml-xsai llama-bench-linux llama-bench-am
+xsai-software-init:
+	git submodule update --init --checkout software/llama.cpp firmware/riscv-rootfs nexus-am software/xsai-blas tools/xsai-perf-sim
+
+NPROC ?= 8
+XSAI_BLAS_BUILD := $(XS_PROJECT_ROOT)/build/xsai-blas
+xsai-blas-host xsai-blas-linux: private build_dir = $(XSAI_BLAS_BUILD)/$(patsubst xsai-blas-%,%,$@)
+xsai-blas-linux: private toolchain := -DCMAKE_TOOLCHAIN_FILE="$(XS_PROJECT_ROOT)/software/xsai-blas/cmake/riscv64-linux.cmake"
+xsai-blas-host xsai-blas-linux:
+	@test -f software/xsai-blas/CMakeLists.txt || { echo "Missing xsai-blas; run make xsai-software-init" >&2; exit 1; }
+	cmake -S software/xsai-blas -B "$(build_dir)" $(toolchain) \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DXSAI_BLAS_BUILD_TESTS=OFF \
+		-DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$(build_dir)/install"
+	cmake --build "$(build_dir)" --parallel $(NPROC) --target install
+
+test-ggml-xsai: xsai-blas-host
+	cmake -S software/llama.cpp -B build/llama-host -DCMAKE_BUILD_TYPE=Release \
+		-DGGML_XSAI=ON -Dxsai-blas_DIR="$(XSAI_BLAS_BUILD)/host/install/lib/cmake/xsai-blas" \
+		-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_HTTPLIB=OFF -DLLAMA_BUILD_SERVER=OFF -DBUILD_SHARED_LIBS=OFF
+	cmake --build build/llama-host --parallel $(NPROC) --target test-xsai test-backend-ops
+	ctest --test-dir build/llama-host --no-tests=error -R '^test-xsai$$' --output-on-failure
+	set -o pipefail; build/llama-host/bin/test-backend-ops test -b XSAI -o MUL_MAT \
+		-p 'type_a=q8_0,type_b=f32,m=64,n=64,k=64,' | tee build/llama-host/mul-mat.log
+	grep -q 'Backend XSAI: .*OK' build/llama-host/mul-mat.log
+	grep -Eq '^[[:space:]]+1/1 tests passed' build/llama-host/mul-mat.log
+
+llama-bench-linux: xsai-blas-linux
+	$(MAKE) -C firmware/riscv-rootfs/apps/llama.cpp riscv GGML_XSAI=ON \
+		XSAI_BLAS_PREFIX="$(XSAI_BLAS_BUILD)/linux/install" NPROC=$(NPROC)
+
+llama-bench-am: WEIGHTS ?= channel
+llama-bench-am: MODEL ?= firmware/riscv-rootfs/apps/llama.cpp/models/qwen3_0.6b_q8.gguf.om
+llama-bench-am:
+	@test -f tools/xsai-perf-sim/Makefile && test -f software/xsai-blas/CMakeLists.txt || \
+		{ echo "Missing simulator or BLAS; run make xsai-software-init" >&2; exit 1; }
+	@test -f "$(MODEL)" || { echo "Set MODEL to a local Qwen3 GGUF file" >&2; exit 1; }
+	$(MAKE) -C nexus-am/apps/llama-bench-am check MODEL="$(abspath $(MODEL))" \
+		PP=256 TG=0 WEIGHTS=$(WEIGHTS) KV=xsai SCOPE=layer FIXTURE=dense WARMUP=0 REPS=1
+
 test-ai-software:
 	bash ./scripts/test-ai-software.sh
 
@@ -263,6 +307,11 @@ ifneq ($(LLAMA_MODEL_QUANTIZE),)
 _LLAMA_EXTRA += MODEL_QUANTIZE=$(LLAMA_MODEL_QUANTIZE)
 endif
 
+ifeq ($(GGML_XSAI),ON)
+ifndef XSAI_BLAS_PREFIX
+firmware: xsai-blas-linux
+endif
+endif
 firmware:
 	$(MAKE) -C firmware all $(_LLAMA_EXTRA)
 
@@ -314,11 +363,15 @@ run-nemu: _ensure_nemu_payload _ensure_nemu
 	    $(NEMU_HOME)/build/riscv64-nemu-interpreter -b $(RUN_NEMU_PAYLOAD) ;; \
 	esac
 
-# export QEMU_LD_PREFIX=sysroot_path
-# Setting QEMU_LD_PREFIX is necessary to avoid "Could not open '/lib/ld-linux-riscv64-lp64d.so.1': No such file or directory"
-# The sysroot_path should be set to your compiler's sysroot path, for example: QEMU_LD_PREFIX=/opt/riscv/sysroot
+.PHONY: run-user
+run-user: TARGET_BUILD_DIR ?= $(XS_PROJECT_ROOT)/firmware/riscv-rootfs/apps/llama.cpp/build-riscv
 run-user:
-	@$(QEMU_HOME)/build/qemu-riscv64 -cpu $(QEMU_USER_FLAGS) $(RISCV_ROOTFS_HOME)/apps/llama.cpp/build-riscv/bin/llama-bench -m /nfs/home/share/leguochun/model/stories15M-q8_0.gguf -h
+	@test -f "$(LLAMA_MODEL_PATH)" || { echo "Set LLAMA_MODEL_PATH to a real GGUF file" >&2; exit 1; }
+	@test -x "$(TARGET_BUILD_DIR)/bin/llama-bench" || { echo "Run make llama-bench-linux first" >&2; exit 1; }
+	@test -d "$(RISCV_SYSROOT)" || { echo "Set RISCV_SYSROOT or source env.sh" >&2; exit 1; }
+	@set -o pipefail; "$(QEMU_USER_BIN)" -cpu "$(QEMU_USER_FLAGS)" -L "$(RISCV_SYSROOT)" -E XSAI_ALLOC_MODE=anon \
+		"$(TARGET_BUILD_DIR)/bin/llama-bench" -dev XSAI -m "$(LLAMA_MODEL_PATH)" -p 256 -n 0 -t 1 -r 1 --no-warmup | \
+		awk -F'|' '{print} $$5 ~ /^[[:space:]]*XSAI[[:space:]]*$$/ && /[|][[:space:]]*pp256[[:space:]]*[|]/ {ok=1} END {exit !ok}'
 
 run-qemu: _ensure_qemu_payload _ensure_qemu _ensure_qemu_dtb _ensure_model_img
 	@echo "Running QEMU simulation..."

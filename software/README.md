@@ -11,7 +11,8 @@ Framework source is kept here as pinned submodules:
 
 - `software/MNN/` — AME kernels and shared allocator
 - `software/ncnn/` — NCNN framework and XSAI convolution glue
-- `software/llama.cpp/` — llama.cpp and ggml AME backend
+- `software/llama.cpp/` — llama.cpp, ggml-cpu and the independent ggml-xsai backend
+- `software/xsai-blas/` — optional C++20 provider for ggml-xsai on Linux and AM
 
 The source submodules are the single framework source of truth. The matching
 `firmware/riscv-rootfs/apps/{mnn,ncnn,llama.cpp}/` directories contain only
@@ -32,7 +33,8 @@ The current high-priority software paths are:
 `llama.cpp` is the main AI software adaptation path for XSAI.
 The most important development points there are:
 
-- `ggml` AME operators
+- `software/llama.cpp/ggml/src/ggml-xsai/` — device, operator dispatch and CPU fallback boundaries
+- `nexus-am/apps/llama-bench-am/` — bare-metal graph replay on `tools/xsai-perf-sim/`
 - `llama-simple-xsai`
 - `llama-bench`
 
@@ -61,6 +63,8 @@ For rootfs smoke tests, remember that "the software path works" only when all th
 
 ## Validation
 
+- `make xsai-software-init` fetches the accelerator stack. Run `make test-ggml-xsai`
+  for the host reference, then `make llama-bench-linux` or `make llama-bench-am MODEL=...`.
 - `make software-init` initializes the framework sources and rootfs at the
   pinned gitlinks. `make test-ai-software` runs the host-only integration gates.
   See `../docs/ai-software-integration.md` for build gates and claim boundaries.
