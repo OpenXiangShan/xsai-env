@@ -111,27 +111,36 @@ single-layer cycles by 28 and call that a full-model result.
 ## BLAS operator runs and configuration matching
 
 BLAS operator examples are useful for kernel correctness and local screening.
-The pinned QKV `benchmarks/targets/cmodel/run.sh` currently selects
-`--z1-2t` (4×4 PE) and its documented QKV build enables ZVFEXP. The AM replay
-uses `DefaultMatrixConfig` (8×8 PE) and builds BLAS with ZVFEXP disabled.
-Both have 128 physical matrix rows, but the different PE geometry and compiler
-feature set make their timings an unmatched A/B. Do not compare their cycle
-counts directly.
+The pinned QKV `benchmarks/targets/cmodel/run.sh` selects
+`--rtl-config DefaultMatrix2TopsConfig` (128 rows, 4×4 PE) and its documented
+QKV build enables ZVFEXP. The default AM replay above uses
+`DefaultMatrixConfig` (128 rows, 8×8 PE) and disables ZVFEXP. For a 2T
+comparison, use the same simulator executable and preset for both runs:
+
+```bash
+set -o pipefail
+mkdir -p build/perf
+make -j8 -C tools/xsai-perf-sim
+export XSAI_PERF_SIM="$PWD/tools/xsai-perf-sim/build/xsai-perf-sim"
+make -j8 llama-bench-am RTL_CONFIG=DefaultMatrix2TopsConfig WEIGHTS=channel \
+    2>&1 | tee build/perf/layer-channel-2t.log
+python3 -B nexus-am/apps/llama-bench-am/host/test_replay.py \
+    --rtl-config DefaultMatrix2TopsConfig build/perf/layer-channel-2t.log
+```
 
 When checking QKV against the integrated stack, link the QKV workload against
 the `xsai-blas.a` artifact emitted by the AM log and run the same
-`xsai-perf-sim` binary with `--rtl-config DefaultMatrixConfig`. Confirm the
-final trace reports `pe=8`, `XSAI_QKV PASS`, and `GOOD trap`. This makes the
-library and simulator identities match; record the QKV executable and archive
-hashes too. QKV remains a different workload from a layer and its cycles are
-not directly comparable to layer or graph cycles.
+`xsai-perf-sim` binary with `--rtl-config DefaultMatrix2TopsConfig`. Check
+`XSAI_QKV PASS` in the UART output and `rows=128`, `pe=4`, `GOOD trap` and
+`CMODEL PASS` in the trace. Compare the library and simulator hashes with the
+AM log. QKV and a full layer execute different workloads; report their cycles
+separately.
 
 For the pinned `qkv` example, build its workload objects first using the BLAS
 testing guide. Then relink those objects against the provider archive emitted
 in the AM replay log:
 
 ```bash
-XSAI_PERF_SIM=$PWD/tools/xsai-perf-sim/build/xsai-perf-sim
 (cd software/xsai-blas
  cmake --preset am-xsai -B build/qkv-am -DXSAI_BLAS_AME_TENSOR_MN=128 \
      -DXSAI_BLAS_RVV_MARCH=rv64gcv_zvl128b_zba_zbb_zbc_zbs_zvfhmin \
@@ -140,16 +149,16 @@ XSAI_PERF_SIM=$PWD/tools/xsai-perf-sim/build/xsai-perf-sim
  QWEN_ARCHIVE="$PWD/build/qkv-am/xsai-blas-riscv64-xs.a" \
      OUT=build/qkv-sim bash benchmarks/targets/cmodel/run.sh qkv)
 prior=software/xsai-blas/build/qkv-sim
-out=build/perf/qkv-default
+out=build/perf/qkv-2t
 mkdir -p "$out"
 archive=$(awk '/^ARTIFACT path=.*xsai-blas\.a /{sub("path=","",$2); print $2}' \
-    build/perf/layer-channel.log)
+    build/perf/layer-channel-2t.log)
 "$LLVM_HOME/bin/ld.lld" --gc-sections -T software/xsai-blas/tests/nemu-cpp/linker.ld \
     "$prior/start.o" "$prior/qkv.o" "$prior/ops.o" "$prior/arena.o" "$archive" \
     "$RISCV/sysroot/usr/lib/libm.a" "$RISCV/sysroot/usr/lib/libc.a" -o "$out/qkv.elf"
 "$LLVM_HOME/bin/llvm-objcopy" -O binary "$out/qkv.elf" "$out/qkv.bin"
-"$XSAI_PERF_SIM" --rtl-config DefaultMatrixConfig --dump-config > "$out/config.txt"
-"$XSAI_PERF_SIM" --rtl-config DefaultMatrixConfig --limit 5000000000 \
+"$XSAI_PERF_SIM" --rtl-config DefaultMatrix2TopsConfig --dump-config > "$out/config.txt"
+"$XSAI_PERF_SIM" --rtl-config DefaultMatrix2TopsConfig --limit 5000000000 \
     --verify --trace --live "$out/qkv.bin" > "$out/qkv.txt" 2> "$out/qkv.trace"
 grep 'XSAI_QKV PASS' "$out/qkv.txt"
 grep -E 'MATRIX |GOOD trap|CMODEL PASS' "$out/qkv.trace"
