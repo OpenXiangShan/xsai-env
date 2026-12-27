@@ -66,3 +66,16 @@ endif
 	PLDM_COMPRESS="$(PLDM_COMPRESS)" \
 	PLDM_KEEP_BUILD="$(PLDM_KEEP_BUILD)" \
 	./scripts/pldm-package.sh
+
+# Generate only the raw SimTop RTL, without invoking Palladium or packaging.
+PLDM_TRACE_DIR ?= $(XS_PROJECT_ROOT)/build/pldm-trace
+.PHONY: pldm-trace-rtl
+pldm-trace-rtl:
+	$(MAKE) -C "$(NOOP_HOME)" -f Makefile -f "$(XS_PROJECT_ROOT)/tools/pldm-trace/elaborate.mk" \
+	  trace-elaborate TRACE_OUT="$(abspath $(PLDM_TRACE_DIR))/soc" \
+	  PLDM=1 CONFIG=$(PLDM_CONFIG_DEFAULT) MFC=1 NUM_CORES=1 RELEASE=1 \
+	  WITH_DRAMSIM3=0 WITH_CHISELDB=0 WITH_CONSTANTIN=0 SIM_MEM_SIZE=8
+
+.PHONY: pldm-trace-package
+pldm-trace-package:
+	bash tools/pldm-trace/package.sh "$(PLDM_TRACE_DIR)/soc/build" "$(PLDM_TRACE_DIR)/package"

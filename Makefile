@@ -139,6 +139,8 @@ help:
 	@echo "  make update      - Update submodules to latest"
 	@echo "  make versions    - Regenerate VERSIONS file from current submodule state"
 	@echo "  make pldm        - Build XSAI verilog, package it, then restore build/"
+	@echo "  make pldm-trace-rtl - Generate isolated SimTop RTL for PLDM_TRACE_TABLES"
+	@echo "  make pldm-trace-package - Package existing trace RTL for no-DPI Palladium"
 	@echo "                     PLDM_SKIP_BUILD=1 skips make; PLDM_COMPRESS=0 writes .tar"
 	@echo "  make test        - Test the environment"
 	@echo "  make run-qemu    - Run QEMU simulation with GCPT payload"

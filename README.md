@@ -188,6 +188,14 @@ Notes:
 - Optional FPGA knobs: `FPGA_HOST`, `FPGA_REMOTE_PAYLOAD`, `FPGA_DRIVER`, `FPGA_XDMA_PROCESS`, `FPGA_LTX`, `FPGA_TIMEOUT`, `FPGA_UART_CMD`, `FPGA_PASS_PATTERN`, `FPGA_FAIL_PATTERN`, `FPGA_PCIE_REMOVE_CMD`, `FPGA_PCIE_RESCAN_CMD`.
 - `make run-user LLAMA_MODEL_PATH=/path/to/model.gguf` runs a local Linux PP256 smoke after `make llama-bench-linux`. It requires XSAI QEMU-user and a RISC-V sysroot. QEMU-user throughput is not hardware performance.
 
+### Experimental ChiselDB snapshots for Palladium
+
+Use `make pldm-trace-rtl` and `make pldm-trace-package` to build an isolated,
+no-DPI Palladium trace package for selected `PLDM_TRACE_TABLES`. See the
+[backend guide](tools/pldm-trace/README.md) for table selection, capacity
+planning, Pause-and-Drain binary GFIFO capture, offline slicing, and SQLite
+decoding.
+
 ### Analysis and maintenance
 
 ```bash
