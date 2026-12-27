@@ -128,7 +128,7 @@ help:
 	@echo "  make test-ggml-xsai - Build and test the native XSAI reference backend"
 	@echo "  make llama-bench-linux - Cross-build Linux llama tools with ggml-xsai"
 	@echo "  make run-user LLAMA_MODEL_PATH=/path/to/model.gguf - Run the Linux PP256 smoke under QEMU-user"
-	@echo "  make llama-bench-am - Check a dense Qwen3 PP256 layer on DefaultMatrixConfig"
+	@echo "  make llama-bench-am - Run the optimized Qwen3 PP256 model replay on DefaultMatrix8TopsConfig"
 	@echo "  make test-ai-software - Run host-only AI software integration gates"
 	@echo "  make test-fpga   - Run offline FPGA orchestration regression tests"
 	@echo "  make nemu        - Build NEMU simulator"
@@ -231,12 +231,16 @@ llama-bench-linux: xsai-blas-linux
 
 llama-bench-am: WEIGHTS ?= channel
 llama-bench-am: MODEL ?= firmware/riscv-rootfs/apps/llama.cpp/models/qwen3_0.6b_q8.gguf.om
+llama-bench-am: SCOPE ?= model
+llama-bench-am: FIXTURE ?= zero
+llama-bench-am: RTL_CONFIG ?= DefaultMatrix8TopsConfig
 llama-bench-am:
 	@test -f tools/xsai-perf-sim/Makefile && test -f software/xsai-blas/CMakeLists.txt || \
 		{ echo "Missing simulator or BLAS; run make xsai-software-init" >&2; exit 1; }
 	@test -f "$(MODEL)" || { echo "Set MODEL to a local Qwen3 GGUF file" >&2; exit 1; }
 	$(MAKE) -C nexus-am/apps/llama-bench-am check MODEL="$(abspath $(MODEL))" \
-		PP=256 TG=0 WEIGHTS=$(WEIGHTS) KV=xsai SCOPE=layer FIXTURE=dense WARMUP=0 REPS=1
+		PP=256 TG=0 WEIGHTS=$(WEIGHTS) KV=xsai \
+		SCOPE=$(SCOPE) FIXTURE=$(FIXTURE) RTL_CONFIG=$(RTL_CONFIG) WARMUP=0 REPS=1
 
 test-ai-software:
 	bash ./scripts/test-ai-software.sh
