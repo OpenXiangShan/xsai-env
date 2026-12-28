@@ -29,6 +29,15 @@ Repeat the `--checkout` command after a change to the pinned commit. Ordinary
 submodule updates skip this module. The simulator runs bare-metal binaries
 without QEMU; see its README for supported RTL presets and modeling limits.
 
+
+## Palladium trace
+
+`tools/pldm-trace/` provides isolated `SimTop` elaboration, no-DPI Palladium
+snapshot packaging, and offline `PLDM1` trace slicing/decoding (`make pldm-trace-prof`).
+
+See [tools/pldm-trace/README.md](pldm-trace/README.md) for quickstart, build,
+capture, and decoding instructions.
+
 ## Rules
 
 - Prefer small, deterministic tools with clear ownership.

@@ -66,3 +66,39 @@ endif
 	PLDM_COMPRESS="$(PLDM_COMPRESS)" \
 	PLDM_KEEP_BUILD="$(PLDM_KEEP_BUILD)" \
 	./scripts/pldm-package.sh
+
+# Generate only the raw SimTop RTL, without invoking Palladium or packaging.
+# Keep WITH_DRAMSIM3=0: DRAMSim3 instantiates MemoryRequestHelper.v, which no-DPI PLDM rejects.
+PLDM_TRACE_DIR ?= $(XS_PROJECT_ROOT)/build/pldm-trace
+PLDM_TRACE_CONFIG ?= $(PLDM_CONFIG_DEFAULT)
+PLDM_TRACE_SIM_MEM_SIZE ?= 8
+PLDM_TRACE_SKIP_INIT ?= 1
+.PHONY: pldm-trace-elab
+pldm-trace-elab:
+	$(MAKE) -C "$(NOOP_HOME)" -f Makefile -f "$(XS_PROJECT_ROOT)/tools/pldm-trace/scripts/elaborate.mk" \
+	  trace-elaborate TRACE_OUT="$(abspath $(PLDM_TRACE_DIR))/soc" \
+	  PLDM=1 CONFIG=$(PLDM_TRACE_CONFIG) MFC=1 NUM_CORES=1 RELEASE=1 \
+	  WITH_DRAMSIM3=0 WITH_CHISELDB=0 WITH_CONSTANTIN=0 SIM_MEM_SIZE=$(PLDM_TRACE_SIM_MEM_SIZE)
+
+.PHONY: pldm-trace-package
+pldm-trace-package:
+	NOOP_HOME="$(NOOP_HOME)" \
+	PLDM_TRACE_SKIP_INIT="$(PLDM_TRACE_SKIP_INIT)" \
+	bash tools/pldm-trace/scripts/package.sh "$(PLDM_TRACE_DIR)/soc/build" "$(PLDM_TRACE_DIR)/package"
+
+# Preset for xsai-prof + CUTE performance profiling (elaborate + package).
+PLDM_TRACE_PROF_TABLES  ?= LifeTimeCommitTrace,CUTELoadEvent,CUTEComputeEvent,CUTEStoreEvent,CUTEReleaseEvent
+PLDM_TRACE_PROF_DEPTH   ?= 1024
+PLDM_TRACE_PROF_STAGES  ?= xsai-prof
+PLDM_TRACE_PROF_COMPACT ?= 1
+PLDM_TRACE_PROF_DEDUP   ?= 1
+
+.PHONY: pldm-trace-prof
+pldm-trace-prof:
+	PLDM_TRACE_TABLES="$(or $(PLDM_TRACE_TABLES),$(PLDM_TRACE_PROF_TABLES))" \
+	PLDM_TRACE_DEPTH="$(or $(PLDM_TRACE_DEPTH),$(PLDM_TRACE_PROF_DEPTH))" \
+	PLDM_TRACE_STAGES="$(or $(PLDM_TRACE_STAGES),$(PLDM_TRACE_PROF_STAGES))" \
+	PLDM_TRACE_COMPACT="$(or $(PLDM_TRACE_COMPACT),$(PLDM_TRACE_PROF_COMPACT))" \
+	PLDM_TRACE_DEDUP="$(or $(PLDM_TRACE_DEDUP),$(PLDM_TRACE_PROF_DEDUP))" \
+	$(MAKE) pldm-trace-elab
+	$(MAKE) pldm-trace-package
