@@ -67,7 +67,7 @@
 [submodule "software-llama"]
 	path = software/llama.cpp
 	url = https://github.com/OurCompArchGroup/llama.cpp.git
-	branch = feat/ame-matmul-opt
+	branch = master
 [submodule "software/xsai-blas"]
 	path = software/xsai-blas
 	url = https://github.com/OurCompArchGroup/xsai-blas.git
