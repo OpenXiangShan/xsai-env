@@ -38,9 +38,10 @@ Check the backend column and `pp256`. Do not use QEMU-user wall time as
 accelerator throughput. `-b XSAI` selects a backend in `test-backend-ops`,
 not in `llama-bench`, where `-b` is batch size.
 
-The Linux image defaults to CPU-only `GGML_XSAI=OFF`. To package an accelerator
-build with a local, already quantized model, use
-`make firmware GGML_XSAI=ON XSAI_INIT_MODE=shell LLAMA_MODEL_PATH=/path/to/real-q8_0.gguf`.
+The Linux image defaults to the optimized XSAI build (`GGML_XSAI=ON`). Use
+`GGML_XSAI=OFF` for an explicit CPU-only image. To package the accelerator build
+with a local, already quantized model, use
+`make firmware XSAI_INIT_MODE=shell LLAMA_MODEL_PATH=/path/to/real-q8_0.gguf`.
 `XSAI_BLAS_PREFIX` can select an existing target installation. The image
 does not force a pool mode. On RISC-V Linux the pinned backend requires
 explicit pool selection: `XSAI_ALLOC_MODE=anon` is for QEMU-user only;
@@ -55,19 +56,21 @@ For bare-metal replay, use the tracked metadata file as a shape template:
 
 ```sh
 meta=firmware/riscv-rootfs/apps/llama.cpp/models/qwen3_0.6b_q8.gguf.om
-make -j8 llama-bench-am MODEL="$meta" WEIGHTS=channel
-make -j8 llama-bench-am MODEL="$meta" WEIGHTS=tensor
+make -j8 llama-bench-am MODEL="$meta"
+make -j8 llama-bench-am MODEL="$meta" RTL_CONFIG=DefaultMatrix2TopsConfig
 make -j8 -C nexus-am/apps/llama-bench-am check PP=256 TG=0 KV=xsai \
-    RTL_CONFIG=DefaultMatrixConfig ROWS=128 WEIGHTS=channel SCOPE=model FIXTURE=zero
+    RTL_CONFIG=DefaultMatrix8TopsConfig ROWS=128 WEIGHTS=channel SCOPE=model FIXTURE=zero
 ```
 
 `nexus-am/apps/llama-bench-am` links a freestanding build of the same BLAS
 sources. It uses `tools/xsai-perf-sim` without a separate ISA patch.
-The default simulator preset is `DefaultMatrixConfig` (128 physical rows,
-8×8 PE). `ROWS` selects the BLAS software tile, not the physical geometry.
-Check `MATRIX` for `rows=128 core=DefaultMatrixConfig` and `pe=8`.
-The top-level check uses nonzero synthetic data, `PP=256 TG=0 ROWS=128`,
-`KV=xsai SCOPE=layer FIXTURE=dense`, one iteration and no warmup.
+The default simulator preset is `DefaultMatrix8TopsConfig` (128 physical rows,
+8×8 PE, detailed timing); `DefaultMatrix2TopsConfig` selects the 128×4 PE
+comparison. `ROWS` selects the BLAS software tile, not the physical geometry.
+Check `MATRIX` for `rows=128 core=DefaultMatrix8TopsConfig` and `pe=8`.
+The top-level check defaults to `PP=256 TG=0 ROWS=128`, `KV=xsai`,
+`SCOPE=model FIXTURE=zero`, one iteration and no warmup. Use
+`SCOPE=layer FIXTURE=dense` for the nonzero single-layer regression.
 `group` means Q8_0 blocks of 32; `channel` and `tensor` use distinct scales.
 Check `SCHEDULE`, `ROUTE`, the numerical comparison and final PASS. The
 layer window excludes setup; it is not a full-model result. The app's
