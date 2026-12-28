@@ -30,4 +30,4 @@ software/llama.cpp              df709143df17c832fbc71809b08e186ff3aa1636    2026
 software/ncnn                   915087840ac77fa9bd14d081c573dd0bf2a63f3f    2026-10-13 19:23:53 +0800  (detached)                      git@github.com:OurCompArchGroup/ncnn.git
 software/xsai-blas              8a4df985928ac31fd056168e0339041e3f70a3ca    2026-12-28 00:40:42 +0800  feat/pp256-900tps               git@github.com:OurCompArchGroup/xsai-blas.git
 tools/RedLeaves                 07fab5395a6cd298e728ca0c900403e70afced5b    2026-10-17 16:01:46 +0800  (detached)                      https://github.com/OurCompArchGroup/RedLeaves.git
-tools/xsai-perf-sim             c1dc4a7e0f0e7e28e9dc75b8e85ff155d9d05476    2026-12-27 22:59:22 +0800  feat/detailed-8t                git@github.com:OurCompArchGroup/xsai-perf-sim.git
+tools/xsai-perf-sim             00688fd5db0f4dcb8f34eace0959affd5f544b27    2026-12-28 08:48:22 +0800  feat/detailed-8t                git@github.com:OurCompArchGroup/xsai-perf-sim.git
