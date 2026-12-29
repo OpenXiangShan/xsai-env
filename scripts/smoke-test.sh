@@ -15,6 +15,7 @@ printf '[smoke] mode=manual\n'
 for script in \
   env.sh \
   scripts/env-common.sh \
+  scripts/bitvla.sh \
   scripts/setup.sh \
   scripts/build-llvm.sh \
   scripts/ensure-test-deps.sh \
@@ -47,12 +48,13 @@ for target in "${declared_targets[@]}"; do
   grep -q "^${target}:" "$make_db"
 done
 
-safe_dry_run_targets=(gsim test-smoke fpga-program fpga-reset fpga-sync-bitstream test-fpga)
+safe_dry_run_targets=(gsim test-smoke bitvla-init bitvla-linux bitvla-payload fpga-program fpga-reset fpga-sync-bitstream test-fpga)
 for target in "${safe_dry_run_targets[@]}"; do
   make -n "$target" >/dev/null
 done
 
 python3 tests/test-emu-routing.py
+python3 tests/test-bitvla.py
 python3 tests/test-setup.py
 python3 tests/test-nutshell-dependency.py
 

@@ -125,6 +125,9 @@ help:
 	@echo "  make test-smoke  - Run fast non-build smoke checks"
 	@echo "  make software-init - Initialize pinned AI framework sources and rootfs"
 	@echo "  make xsai-software-init - Initialize llama.cpp, rootfs, AM, xsai-blas and xsai-perf-sim (access required)"
+	@echo "  make bitvla-init - Select BitVLA component revisions in a dedicated checkout"
+	@echo "  make bitvla-linux - Cross-build the BitVLA CLI with native BitMTE kernels"
+	@echo "  make bitvla-payload - Package a v1 or v2 Linux image (see docs/bitvla.md)"
 	@echo "  make test-ggml-xsai - Build and test the native XSAI reference backend"
 	@echo "  make llama-bench-linux - Cross-build Linux llama tools with ggml-xsai"
 	@echo "  make run-user LLAMA_MODEL_PATH=/path/to/model.gguf - Run the Linux PP256 smoke under QEMU-user"
@@ -205,6 +208,10 @@ software-init:
 .PHONY: xsai-software-init xsai-blas-host xsai-blas-linux test-ggml-xsai llama-bench-linux llama-bench-am
 xsai-software-init:
 	git submodule update --init --checkout software/llama.cpp firmware/riscv-rootfs nexus-am software/xsai-blas tools/xsai-perf-sim
+
+.PHONY: bitvla-init bitvla-linux bitvla-payload
+bitvla-init bitvla-linux bitvla-payload:
+	@bash scripts/bitvla.sh $(patsubst bitvla-%,%,$@)
 
 NPROC ?= 8
 XSAI_BLAS_BUILD := $(XS_PROJECT_ROOT)/build/xsai-blas
