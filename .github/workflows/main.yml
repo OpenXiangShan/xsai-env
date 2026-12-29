@@ -28,7 +28,10 @@ jobs:
 
       - name: Initialize xsai-blas and llama.cpp
         run: |
-          git -c submodule.software/xsai-blas.update=checkout \
+          git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf \
+            "https://github.com/"
+          git config --global submodule.software/xsai-blas.update checkout
+          git \
             submodule update --init --checkout software/llama.cpp software/xsai-blas
 
       - name: Build and test host ggml-xsai
@@ -42,8 +45,15 @@ jobs:
 
       - name: Initialize AI software submodules
         run: |
+          git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf \
+            "https://github.com/"
           git submodule update --init --checkout \
             software/MNN software/ncnn software/llama.cpp firmware/riscv-rootfs
 
       - name: Run host software integration gates
-        run: make test-ai-software
+        run: |
+          bash firmware/riscv-rootfs/apps/llama.cpp/tests/test-source-selection.sh
+          python3 firmware/riscv-rootfs/rootfsimg/tests/test-ai-manifests.py -v
+          python3 firmware/riscv-rootfs/rootfsimg/tests/test-ai-workloads.py -v
+          python3 firmware/riscv-rootfs/apps/ncnn/tests/test-compare.py -v
+          bash -n firmware/riscv-rootfs/rootfsimg/xsai-workloads.sh
