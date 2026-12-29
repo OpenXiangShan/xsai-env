@@ -19,3 +19,31 @@ jobs:
 
       - name: Run offline FPGA flow checks
         run: make test-fpga
+
+  ggml-xsai-host:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize xsai-blas and llama.cpp
+        run: |
+          git -c submodule.software/xsai-blas.update=checkout \
+            submodule update --init --checkout software/llama.cpp software/xsai-blas
+
+      - name: Build and test host ggml-xsai
+        run: make test-ggml-xsai NPROC=$(nproc)
+
+  ai-software-gate:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize AI software submodules
+        run: |
+          git submodule update --init --checkout \
+            software/MNN software/ncnn software/llama.cpp firmware/riscv-rootfs
+
+      - name: Run host software integration gates
+        run: make test-ai-software
