@@ -17,6 +17,10 @@ dispatches supported operations to `software/xsai-blas`. GGML schedules
 unsupported operations on CPU. The CPU backend has no AME adapter. Selecting
 XSAI alone does not prove that a particular operation used matrix instructions.
 
+For BitVLA action prediction, see [BitVLA v1 and v2 on XSAI RTL](bitvla.md).
+It covers prebuilt Linux images, the additional sources needed for conversion
+and cross-compilation, guest operator settings and RTL result checks.
+
 From the workspace root, with access to the optional repositories:
 
 ```sh
