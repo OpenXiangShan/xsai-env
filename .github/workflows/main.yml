@@ -19,3 +19,22 @@ jobs:
 
       - name: Run offline FPGA flow checks
         run: make test-fpga
+
+  ai-software-gate:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize AI software submodules
+        run: |
+          git submodule update --init --checkout \
+            software/MNN software/ncnn software/llama.cpp firmware/riscv-rootfs
+
+      - name: Run host software integration gates
+        run: |
+          bash firmware/riscv-rootfs/apps/llama.cpp/tests/test-source-selection.sh
+          python3 firmware/riscv-rootfs/rootfsimg/tests/test-ai-manifests.py -v
+          python3 firmware/riscv-rootfs/rootfsimg/tests/test-ai-workloads.py -v
+          python3 firmware/riscv-rootfs/apps/ncnn/tests/test-compare.py -v
+          bash -n firmware/riscv-rootfs/rootfsimg/xsai-workloads.sh
