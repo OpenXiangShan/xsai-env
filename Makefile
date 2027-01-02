@@ -128,7 +128,7 @@ help:
 	@echo "  make test-ggml-xsai - Build and test the native XSAI reference backend"
 	@echo "  make llama-bench-linux - Cross-build Linux llama tools with ggml-xsai"
 	@echo "  make run-user LLAMA_MODEL_PATH=/path/to/model.gguf - Run the Linux PP256 smoke under QEMU-user"
-	@echo "  make llama-bench-am - Run the optimized Qwen3 PP256 model replay on DefaultMatrix8TopsConfig"
+	@echo "  make llama-bench-am - Check one dense Qwen3 layer (PP256, TG0) on DefaultMatrix2TopsConfig"
 	@echo "  make test-ai-software - Run host-only AI software integration gates"
 	@echo "  make test-fpga   - Run offline FPGA orchestration regression tests"
 	@echo "  make nemu        - Build NEMU simulator"
@@ -234,9 +234,9 @@ llama-bench-linux: xsai-blas-linux
 
 llama-bench-am: WEIGHTS ?= channel
 llama-bench-am: MODEL ?= firmware/riscv-rootfs/apps/llama.cpp/models/qwen3_0.6b_q8.gguf.om
-llama-bench-am: SCOPE ?= model
-llama-bench-am: FIXTURE ?= zero
-llama-bench-am: RTL_CONFIG ?= DefaultMatrix8TopsConfig
+llama-bench-am: SCOPE ?= layer
+llama-bench-am: FIXTURE ?= $(if $(filter layer,$(SCOPE)),dense,zero)
+llama-bench-am: RTL_CONFIG ?= DefaultMatrix2TopsConfig
 llama-bench-am:
 	@test -f tools/xsai-perf-sim/Makefile && test -f software/xsai-blas/CMakeLists.txt || \
 		{ echo "Missing simulator or BLAS; run make xsai-software-init" >&2; exit 1; }

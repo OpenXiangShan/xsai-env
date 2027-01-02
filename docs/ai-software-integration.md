@@ -4,11 +4,8 @@ Framework code belongs to the pinned `software/` submodules. Linux wrappers
 belong to `firmware/riscv-rootfs/apps/`; bare-metal apps live in `nexus-am/apps/`.
 Use the gitlinks and `VERSIONS` for the selected revisions, not branch tips.
 
-For matched operator, layer and graph performance iterations, use the
-[XSAI performance guide](../.agents/skills/xsai-performance/SKILL.md). It
-defines the shared PP256 `DefaultMatrixConfig` setup, log validation and
-baseline/candidate comparison, and records the current standalone QKV config
-mismatch.
+See the [XSAI performance guide](../.agents/skills/xsai-performance/SKILL.md)
+for matched PP256 runs and log comparisons on `DefaultMatrix2TopsConfig`.
 
 ## ggml-xsai
 
@@ -54,28 +51,25 @@ as an accelerator pass. See [the separate first-store regression](../tests/READM
 
 For bare-metal replay, use the tracked metadata file as a shape template:
 
-```sh
-meta=firmware/riscv-rootfs/apps/llama.cpp/models/qwen3_0.6b_q8.gguf.om
-make -j8 llama-bench-am MODEL="$meta"
-make -j8 llama-bench-am MODEL="$meta" RTL_CONFIG=DefaultMatrix2TopsConfig
-make -j8 -C nexus-am/apps/llama-bench-am check PP=256 TG=0 KV=xsai \
-    RTL_CONFIG=DefaultMatrix8TopsConfig ROWS=128 WEIGHTS=channel SCOPE=model FIXTURE=zero
+```bash
+set -eo pipefail
+mkdir -p build
+make -j8 llama-bench-am 2>&1 | tee build/layer.log
+python3 -B nexus-am/apps/llama-bench-am/host/test_replay.py \
+    --loader-mib 1024 build/layer.log
 ```
 
-`nexus-am/apps/llama-bench-am` links a freestanding build of the same BLAS
-sources. It uses `tools/xsai-perf-sim` without a separate ISA patch.
-The default simulator preset is `DefaultMatrix8TopsConfig` (128 physical rows,
-8×8 PE, detailed timing); `DefaultMatrix2TopsConfig` selects the 128×4 PE
-comparison. `ROWS` selects the BLAS software tile, not the physical geometry.
-Check `MATRIX` for `rows=128 core=DefaultMatrix8TopsConfig` and `pe=8`.
-The top-level check defaults to `PP=256 TG=0 ROWS=128`, `KV=xsai`,
-`SCOPE=model FIXTURE=zero`, one iteration and no warmup. Use
-`SCOPE=layer FIXTURE=dense` for the nonzero single-layer regression.
-`group` means Q8_0 blocks of 32; `channel` and `tensor` use distinct scales.
-Check `SCHEDULE`, `ROUTE`, the numerical comparison and final PASS. The
-layer window excludes setup; it is not a full-model result. The app's
-`SCOPE=model FIXTURE=zero` replays all layers with synthetic zero weights,
-not inference on a real model. Neither mode measures board TPS.
+The top-level target checks one dense layer with 256 input tokens and no
+decode, using `KV=xsai`, one iteration and no warmup. Expect `MATRIX` to
+show `rows=128 core=DefaultMatrix2TopsConfig` and `pe=4`. `ROWS` selects
+the BLAS tile. Use `FUSED_Q8=0` for the unfused control.
+
+Drop `FIRMWARE` from old commands. The same image runs on PSIM and a
+compatible loader. `PRELOAD_MIB` sets the RAM window (1024 by default
+for this layer). The offline check above prints the verified image path,
+hash and completion marker for a 1 GiB loader. Keep the build directory
+with its log. `DIFF` and `ROUTE` describe correctness and dispatch;
+`MEASURE` includes verification work.
 
 ## Setup and host gate
 

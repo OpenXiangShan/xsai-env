@@ -8,7 +8,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VALIDATOR = ROOT / "nexus-am/apps/llama-bench-am/host/test_replay.py"
-ALLOWED_VARIATIONS = {"weights", "fused_q8"}
 
 
 def fail(message):
@@ -33,6 +32,14 @@ def parse(path):
         fail(f"{path}: expected one final PASS record")
     identity = fields(passes[0])
     identity.update(one(lines, "CONFIG "))
+    if any(line.startswith("AM_BOOT ") for line in lines):
+        identity["preload_mib"] = one(lines, "AM_BOOT ")["preload_mib"]
+    else:
+        identity["preload_mib"] = "legacy"
+        identity["boot"] = "firmware" if any(line.startswith("FIRMWARE ") for line in lines) else "pp256"
+        identity["capacity"] = one(lines, "DISPATCH ")["capacity"]
+    banner = one(lines, "llama-bench-am Qwen3")
+    identity.update({key: banner[key] for key in ("warmup", "reps")})
     if "pp256" not in passes[0]:
         fail(f"{path}: only PP256 replays can be compared")
 
@@ -72,20 +79,49 @@ def parse(path):
     }
 
 
+def check_pair(baseline, candidate, vary):
+    left, right = baseline["identity"], candidate["identity"]
+    for field in sorted(left.keys() | right.keys()):
+        if field != vary and left.get(field) != right.get(field):
+            fail(f"workload field {field} differs; use --vary only for the intended change")
+    if (left["weights"] == right["weights"] and
+            baseline["artifacts"].get("fixture.bin") != candidate["artifacts"].get("fixture.bin")):
+        fail("input fixtures differ")
+    for field in ("core", "rows", "pe"):
+        if baseline["matrix"].get(field) != candidate["matrix"].get(field):
+            fail(f"matrix geometry field {field} differs")
+    for field in ("begin", "end", "splits", "xsai_q8"):
+        if baseline["schedule"].get(field) != candidate["schedule"].get(field):
+            fail(f"schedule field {field} differs")
+    # The replay validator checks each run's route and exact GEMM samples.
+    # Shared projections and panel SwiGLU change those counts by design.
+    different_path = (left.get(vary) != right.get(vary) and
+                      left["scope"] == "layer" and left["fixture"] == "dense")
+    route_fields = ("expose_glu", "scalar", "rvv")
+    if not different_path:
+        route_fields += ("ame", "prefill", "direct", "wide", "fused")
+    for field in route_fields:
+        if baseline["route"].get(field) != candidate["route"].get(field):
+            fail(f"route field {field} differs")
+    if not different_path and baseline["compute"]["gemm_calls"] != candidate["compute"]["gemm_calls"]:
+        fail("compute field gemm_calls differs")
+    if (baseline["measure"].get("stage"), baseline["measure"].get("part")) != (
+            candidate["measure"].get("stage"), candidate["measure"].get("part")):
+        fail("measurement scopes differ")
+    if baseline["diff"].get("elements") != candidate["diff"].get("elements"):
+        fail("differential element counts differ")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vary", default="", help="comma-separated workload fields allowed to differ")
-    parser.add_argument("--rtl-config", default="DefaultMatrixConfig")
+    parser.add_argument("--vary", choices=("weights", "fused_q8"), help="one workload field allowed to differ")
+    parser.add_argument("--rtl-config", default="DefaultMatrix2TopsConfig")
     parser.add_argument("--max-regression-percent", type=float)
     parser.add_argument("--baseline-revision", default="")
     parser.add_argument("--candidate-revision", default="")
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
-
-    varied = {field.strip() for field in args.vary.split(",") if field.strip()}
-    if not varied <= ALLOWED_VARIATIONS:
-        fail(f"--vary fields must be from {', '.join(sorted(ALLOWED_VARIATIONS))}")
     if args.max_regression_percent is not None and args.max_regression_percent < 0:
         fail("--max-regression-percent must be nonnegative")
 
@@ -99,28 +135,7 @@ def main():
 
     baseline = parse(args.baseline)
     candidate = parse(args.candidate)
-    for field in sorted(set(baseline["identity"]) | set(candidate["identity"])):
-        if field not in varied and baseline["identity"].get(field) != candidate["identity"].get(field):
-            fail(f"workload field {field} differs; use --vary only for the intended change")
-    for field in ("core", "rows", "pe"):
-        if baseline["matrix"].get(field) != candidate["matrix"].get(field):
-            fail(f"matrix geometry field {field} differs")
-    for field in ("begin", "end", "splits", "xsai_q8"):
-        if baseline["schedule"].get(field) != candidate["schedule"].get(field):
-            fail(f"schedule field {field} differs")
-    for field in ("scalar", "rvv", "ame", "prefill", "direct", "wide", "fused"):
-        if baseline["route"].get(field) != candidate["route"].get(field) and not (
-                field == "fused" and "fused_q8" in varied):
-            fail(f"route field {field} differs")
-    for field in ("gemm_calls", "failures"):
-        if baseline["compute"].get(field) != candidate["compute"].get(field):
-            fail(f"compute field {field} differs")
-    if (baseline["measure"].get("stage"), baseline["measure"].get("part")) != (
-            candidate["measure"].get("stage"), candidate["measure"].get("part")):
-        fail("measurement scopes differ")
-    if baseline["diff"].get("elements") != candidate["diff"].get("elements"):
-        fail("differential element counts differ")
-
+    check_pair(baseline, candidate, args.vary)
     before = int(baseline["measure"]["cycles"])
     after = int(candidate["measure"]["cycles"])
     change = (after / before - 1.0) * 100.0
@@ -129,11 +144,12 @@ def main():
         print(f"revision baseline={args.baseline_revision or 'unspecified'} "
               f"candidate={args.candidate_revision or 'unspecified'}")
     print(f"geometry={candidate['matrix'].get('core')} rows={candidate['matrix'].get('rows')} "
-          f"pe={candidate['matrix'].get('pe')}")
+          f"pe={candidate['matrix'].get('pe')} preload_mib={candidate['identity']['preload_mib']}")
     print(f"matrix_i8={baseline['matrix'].get('i8')}->{candidate['matrix'].get('i8')} "
           f"bf16_eval={baseline['matrix'].get('bf16_eval')}->{candidate['matrix'].get('bf16_eval')}")
     print(f"schedule splits={baseline['schedule'].get('splits')}->{candidate['schedule'].get('splits')} "
           f"ame={baseline['route'].get('ame')}->{candidate['route'].get('ame')} "
+          f"gemm_calls={baseline['compute']['gemm_calls']}->{candidate['compute']['gemm_calls']} "
           f"fused={baseline['route'].get('fused')}->{candidate['route'].get('fused')}")
     if candidate["diff"]:
         print(f"candidate_diff errors={candidate['diff'].get('errors')} "
