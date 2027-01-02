@@ -1,6 +1,6 @@
 ---
 name: xsai-performance
-description: Run matched xsai-blas, ggml-xsai and llama-bench-am performance iterations in xsai-env. Use when comparing weight formats, kernel routes, PP256 layers or full-graph simulated prefill.
+description: Run matched xsai-blas, ggml-xsai and llama-bench-am performance iterations in xsai-env. Use when comparing weight formats, kernel routes or PP256 layers.
 ---
 
 # XSAI Performance Iteration
@@ -35,7 +35,7 @@ Do not use `git submodule update --remote` for a benchmark. The gitlinks and
 Use the same PP256 workload and simulator preset for each format:
 
 ```bash
-set -o pipefail
+set -eo pipefail
 mkdir -p build/perf
 for format in channel tensor group; do
     make -j8 llama-bench-am WEIGHTS="$format" \
@@ -43,10 +43,10 @@ for format in channel tensor group; do
 done
 ```
 
-The parent target selects PP256, TG0, XSAI attention, KV on XSAI,
-`DefaultMatrixConfig`, no warmup and one repetition. Its default software
+The parent target selects one dense PP256 layer, TG0, XSAI attention and KV,
+`DefaultMatrix2TopsConfig`, no warmup and one repetition. Its default software
 tile is 128 rows; `ROWS=64` changes the BLAS tile, not the simulator PE count.
-The default hardware preset has 128 matrix rows and 8×8 PE.
+The default hardware preset has 128 matrix rows and 4×4 PE.
 
 The formats are different algorithms: `channel` has per-output-channel scales,
 `tensor` has one scale for the tensor, and `group` is Q8_0 with groups of 32.
@@ -57,14 +57,14 @@ to vary:
 
 ```bash
 app=nexus-am/apps/llama-bench-am
-python3 -B "$app/host/test_replay.py" --rtl-config DefaultMatrixConfig \
+python3 -B "$app/host/test_replay.py" --loader-mib 1024 \
     build/perf/layer-channel.log build/perf/layer-tensor.log build/perf/layer-group.log
 python3 -B scripts/xsai-performance-compare.py --vary weights \
     build/perf/layer-channel.log build/perf/layer-tensor.log
 ```
 
-The comparison tool validates both input logs, checks that the workload,
-geometry and dispatch match except for fields named with `--vary`, and reports
+The comparison tool validates both logs and checks the workload, RAM layout,
+geometry and dispatch. It reports
 cycles, route counters, numerical error and artifact hashes. Add
 `--max-regression-percent N` to make a candidate slowdown beyond `N` fail.
 There is no default performance threshold; choose one appropriate to the
@@ -88,34 +88,21 @@ python3 -B scripts/xsai-performance-compare.py \
 
 Do not vary multiple inputs in one comparison. For example, use
 `--vary fused_q8` only to isolate the fused path, or `--vary weights` only to
-compare formats. The checker rejects a geometry, graph, fixture, routing or
-dispatch mismatch.
+compare formats. Either change can alter AME and GEMM counts on a dense layer.
+With the same weight format, the input fixture hash must match.
 
-For a broader run, use the 28-layer zero-weight graph:
-
-```bash
-app=nexus-am/apps/llama-bench-am
-make -j8 -C "$app" check PP=256 TG=0 KV=xsai \
-    RTL_CONFIG=DefaultMatrixConfig ROWS=128 WEIGHTS=channel \
-    SCOPE=model FIXTURE=zero WARMUP=0 REPS=1 \
-    2>&1 | tee build/perf/model-channel.log
-python3 -B "$app/host/test_replay.py" --rtl-config DefaultMatrixConfig \
-    build/perf/model-channel.log
-```
-
-Use the `MEASURE part=model` cycles for the complete synthetic graph. Report
-tokens/s only with the assumed `TPS_MHZ`; this zero-weight replay is not a run
-with trained weights and is not a board measurement. Never multiply the
-single-layer cycles by 28 and call that a full-model result.
+Keep the original build artifacts with the log. `PRELOAD_MIB` selects the
+image's memory window; `--loader-mib 1024` checks it against a 1 GiB loader.
+Report `MEASURE part=layer` as simulated layer cycles including verification,
+not full-model throughput.
 
 ## BLAS operator runs and configuration matching
 
 BLAS operator examples are useful for kernel correctness and local screening.
 The pinned QKV `benchmarks/targets/cmodel/run.sh` selects
 `--rtl-config DefaultMatrix2TopsConfig` (128 rows, 4×4 PE) and its documented
-QKV build enables ZVFEXP. The default AM replay above uses
-`DefaultMatrixConfig` (128 rows, 8×8 PE) and disables ZVFEXP. For a 2T
-comparison, use the same simulator executable and preset for both runs:
+QKV build enables ZVFEXP. The default AM replay uses the same preset and
+enables ZVFEXP. Use the same simulator executable for both runs:
 
 ```bash
 set -o pipefail
